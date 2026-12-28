@@ -21,7 +21,7 @@ import RotationTimelineChart from '@/components/simulator/RotationTimelineChart'
 const RhythmCanvas = dynamic(() => import('@/components/RhythmCanvas'), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-full min-h-[500px] bg-black/20 rounded-lg flex items-center justify-center">
+    <div className="w-full h-full bg-black/20 rounded-lg flex items-center justify-center">
       <div className="text-white/50">Loading 3D scene...</div>
     </div>
   ),
@@ -1483,12 +1483,12 @@ export default function SimulatorPage() {
           </div>
 
           {/* 3D 可视化 - 右侧 */}
-          <div className="bg-white/5 rounded-lg border border-white/10 p-6 md:p-8 flex flex-col">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-4">
-                <h2 className="text-xl md:text-2xl text-white font-medium">
-              3D Device Visualization
-            </h2>
+          <div className="min-w-0 bg-white/5 rounded-lg border border-white/10 p-4 sm:p-6 md:p-8 flex flex-col">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <h2 className="text-xl md:text-2xl text-white font-medium">
+                3D Device Visualization
+              </h2>
+              <div className="flex flex-wrap flex-auto items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <label className="text-xs text-white/60">Control Interval (s):</label>
                   <input
@@ -1507,18 +1507,17 @@ export default function SimulatorPage() {
                     className="w-16 px-2 py-1 text-sm bg-white/10 border border-white/20 rounded text-white disabled:opacity-50 disabled:cursor-not-allowed"
                   />
                 </div>
+                <button
+                  onClick={isRunning ? stop : start}
+                  className={`min-w-[90px] px-3 sm:px-5 py-2.5 rounded-lg font-semibold text-sm transition-all whitespace-nowrap shadow-lg active:scale-95 active:opacity-80 ${
+                    isRunning
+                      ? 'bg-red-500/40 border-2 border-red-400 text-white hover:bg-red-500/50'
+                      : 'bg-blue-500/30 border-2 border-blue-400/60 text-white hover:bg-blue-500/40'
+                  }`}
+                >
+                  {isRunning ? "stop" : "auto run"}
+                </button>
               </div>
-              <button
-                onClick={isRunning ? stop : start}
-                disabled={false}
-                className={`px-5 py-2.5 rounded-lg font-semibold text-sm transition-all whitespace-nowrap shadow-lg active:scale-95 active:opacity-80 ${
-                  isRunning
-                    ? 'bg-red-500/40 border-2 border-red-400 text-white hover:bg-red-500/50'
-                    : 'bg-blue-500/30 border-2 border-blue-400/60 text-white hover:bg-blue-500/40'
-                }`}
-              >
-                {isRunning ? "stop" : "auto run"}
-              </button>
             </div>
 
             {/* 订阅状态显示 */}
@@ -1529,8 +1528,8 @@ export default function SimulatorPage() {
               </div>
             )}
             
-            {/* 3D场景 - 确保在最上层，可以正常拖动 */}
-            <div className="w-full h-[400px] md:h-[450px] lg:h-[500px] mb-4 relative z-10">
+            {/* 固定正视角的设备剖面 */}
+            <div className="w-full h-[400px] md:h-[450px] lg:h-[500px] mb-4">
               <RhythmCanvas frame={currentFrame} active={isVisualizationActive} />
             </div>
             

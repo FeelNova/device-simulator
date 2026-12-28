@@ -1,402 +1,209 @@
 'use client';
 
-/**
- * R3F 3D 设备场景组件 - 科技感套筒结构
- * 可视化圆柱形设备的节奏运动
- */
+import { memo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Group, MathUtils, MeshStandardMaterial, Vector2 } from 'three';
+import type { RhythmFrame } from '@/lib/rhythm/mockGenerator';
+import DeviceHousing from './DeviceHousing';
 
-import { useRef, useMemo } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { Color, Group, MathUtils } from 'three';
-import { RhythmFrame } from '@/lib/rhythm/mockGenerator';
+const steel = { color: '#d3d9e2', metalness: 0.89, roughness: 0.21 };
+const copper = { color: '#ff9d56', metalness: 0.81, roughness: 0.23 };
+const graphite = { color: '#383c45', metalness: 0.68, roughness: 0.3 };
+const sides = [-1, 1];
 
-interface RhythmDeviceSceneProps {
-  frame: RhythmFrame | null;
-}
-
-// 内部柱体组件 - 火箭式分级构造
-function InnerCore({ stroke, intensity }: { stroke: number; intensity: number }) {
-  const coreGroupRef = useRef<Group>(null);
-  
-  // 根据 intensity 动态调整发光强度
-  const emissiveIntensity = useMemo(() => 0.3 + intensity * 0.7, [intensity]);
-
-  // 分级参数
-  const topRadius = 0.3;      // 上段半径
-  const middleRadius = 0.35; // 中段半径
-  const bottomRadius = 0.4;  // 下段半径
-  const coneHeight = 0.4;    // 圆锥高度
-  const segmentHeight = 0.8; // 每段圆柱高度
-
-  useFrame(() => {
-    if (coreGroupRef.current) {
-      // 根据 stroke 值轻微缩放（可选效果）
-      const scaleY = 1 + stroke * 0.1;
-      coreGroupRef.current.scale.y = scaleY;
-    }
-  });
-
-  // 计算位置：确保圆锥与上段圆柱无缝衔接
-  // 上段圆柱中心在 segmentHeight * 1.5，高度为 segmentHeight
-  // 上段圆柱顶部在 segmentHeight * 1.5 + segmentHeight / 2 = segmentHeight * 2
-  // 圆锥底部应该在 segmentHeight * 2，圆锥中心在 segmentHeight * 2 + coneHeight / 2
-  const topCylinderTop = segmentHeight * 1.5 + segmentHeight / 2;
-  const coneCenterY = topCylinderTop + coneHeight / 2;
-
+const Shaft = memo(function Shaft({ y, radius, length, finish = steel }: {
+  y: number;
+  radius: number;
+  length: number;
+  finish?: typeof steel;
+}) {
+  const bevel = Math.min(length * 0.22, radius * 0.12);
+  const h = length / 2;
+  const points = [
+    new Vector2(0, -h), new Vector2(radius - bevel, -h),
+    new Vector2(radius, -h + bevel), new Vector2(radius, h - bevel),
+    new Vector2(radius - bevel, h), new Vector2(0, h)
+  ];
   return (
-    <group ref={coreGroupRef} position={[0, 0, 0]}>
-      {/* 顶部圆锥尖 */}
-      <mesh position={[0, coneCenterY, 0]}>
-        <coneGeometry args={[topRadius, coneHeight, 32]} />
-        <meshPhysicalMaterial
-          color="#00d4ff"
-          metalness={0.9}
-          roughness={0.1}
-          emissive="#0099cc"
-          emissiveIntensity={emissiveIntensity}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-        />
-      </mesh>
-
-      {/* 上段圆柱（小半径） */}
-      <mesh position={[0, segmentHeight * 1.5, 0]}>
-        <cylinderGeometry args={[topRadius, topRadius, segmentHeight, 32]} />
-        <meshPhysicalMaterial
-          color="#00d4ff"
-          metalness={0.9}
-          roughness={0.1}
-          emissive="#0099cc"
-          emissiveIntensity={emissiveIntensity}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-        />
-      </mesh>
-
-      {/* 中段圆柱（中等半径） */}
-      <mesh position={[0, segmentHeight * 0.5, 0]}>
-        <cylinderGeometry args={[middleRadius, middleRadius, segmentHeight, 32]} />
-        <meshPhysicalMaterial
-          color="#00d4ff"
-          metalness={0.9}
-          roughness={0.1}
-          emissive="#0099cc"
-          emissiveIntensity={emissiveIntensity}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-        />
-      </mesh>
-
-      {/* 下段圆柱（大半径） */}
-      <mesh position={[0, -segmentHeight * 0.5, 0]}>
-        <cylinderGeometry args={[bottomRadius, bottomRadius, segmentHeight, 32]} />
-        <meshPhysicalMaterial
-          color="#00d4ff"
-          metalness={0.9}
-          roughness={0.1}
-          emissive="#0099cc"
-          emissiveIntensity={emissiveIntensity}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-        />
-      </mesh>
-    </group>
+    <mesh position-y={y}>
+      <latheGeometry args={[points, 48]} />
+      <meshStandardMaterial {...finish} />
+    </mesh>
   );
-}
+});
 
-// 科技线条装饰组件
-function TechLines({ intensity }: { intensity: number }) {
-  const linesRef = useRef<Group>(null);
-  
-  // 创建多条垂直科技线条
-  const lineCount = 8;
-  const lines = useMemo(() => {
-    return Array.from({ length: lineCount }, (_, i) => {
-      const angle = (i / lineCount) * Math.PI * 2;
-      const radius = 0.38;
-      return {
-        x: Math.cos(angle) * radius,
-        z: Math.sin(angle) * radius,
-        angle
-      };
-    });
-  }, []);
-
-  const emissiveIntensity = useMemo(() => 0.5 + intensity * 1.0, [intensity]);
-
+// 电路板上的五段指示灯让低幅震动在小屏幕上也能辨认.
+const VibrationMeter = memo(function VibrationMeter({ level }: { level: number }) {
   return (
-    <group ref={linesRef}>
-      {lines.map((line, index) => (
-        <mesh
-          key={index}
-          position={[line.x, 0, line.z]}
-          rotation={[0, line.angle, 0]}
-        >
-          <cylinderGeometry args={[0.01, 0.01, 2.6, 8]} />
-          <meshStandardMaterial
-            color="#00ffff"
-            emissive="#00aaff"
-            emissiveIntensity={emissiveIntensity}
-            metalness={0.8}
-            roughness={0.2}
-          />
+    <group position={[0, 2.2, 0.125]}>
+      {Array.from({ length: 5 }, (_, i) => (
+        <mesh key={i} position-y={(i - 2) * 0.06}>
+          <boxGeometry args={[0.28, 0.031, 0.01]} />
+          <meshBasicMaterial color={i < level ? '#ff9c51' : '#3c424c'} toneMapped={false} />
         </mesh>
       ))}
     </group>
   );
-}
+});
 
-// 发光能量环组件
-function EnergyRings({ 
-  intensity, 
-  suctionStrength, 
-  vibrationColor,
-  yPosition, 
-  radius 
-}: { 
-  intensity: number; 
-  suctionStrength: number; 
-  vibrationColor: string;
-  yPosition: number; 
-  radius: number;
-}) {
-  const ringIntensity = useMemo(() => 0.8 + intensity * 1.2 + suctionStrength * 1.6, [intensity, suctionStrength]);
-  
+const motorProfile = Array.from({ length: 49 }, (_, i) =>
+  new Vector2(i % 2 ? 0.208 : 0.18, 0.94 + i * 0.012)
+);
+
+const Drive = memo(function Drive() {
   return (
-    <group position={[0, yPosition, 0]}>
-      {/* 上边缘能量环 */}
-      <mesh rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[radius, 0.02, 16, 48]} />
-        <meshStandardMaterial
-          color="#00aaff"
-          emissive={vibrationColor}
-          emissiveIntensity={ringIntensity}
-          metalness={0.9}
-          roughness={0.1}
-        />
+    <>
+      <mesh position={[0, 2.23, -0.09]}>
+        <boxGeometry args={[1.02, 0.84, 0.19]} />
+        <meshStandardMaterial {...graphite} />
       </mesh>
-      {/* 下边缘能量环 */}
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.3, 0]}>
-        <torusGeometry args={[radius, 0.02, 16, 48]} />
-        <meshStandardMaterial
-          color="#00aaff"
-          emissive={vibrationColor}
-          emissiveIntensity={ringIntensity}
-          metalness={0.9}
-          roughness={0.1}
-        />
+      <mesh position={[0, 2.2, 0.045]}>
+        <boxGeometry args={[0.51, 0.48, 0.12]} />
+        <meshStandardMaterial {...steel} />
       </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.15, 0]}>
-        <torusGeometry args={[radius + suctionStrength * 0.08, 0.012 + suctionStrength * 0.012, 16, 48]} />
-        <meshStandardMaterial
-          color={vibrationColor}
-          emissive={vibrationColor}
-          emissiveIntensity={suctionStrength * 2.4}
-          transparent
-          opacity={suctionStrength * 0.7}
-          depthWrite={false}
-        />
+      <mesh position={[0, 2.2, 0.11]}>
+        <boxGeometry args={[0.405, 0.38, 0.016]} />
+        <meshStandardMaterial {...graphite} />
       </mesh>
-    </group>
-  );
-}
-
-function VibrationAura({
-  suctionStrength,
-  radius,
-  color
-}: {
-  suctionStrength: number;
-  radius: number;
-  color: string;
-}) {
-  const auraRef = useRef<Group>(null);
-
-  useFrame((state) => {
-    if (!auraRef.current) {
-      return;
-    }
-
-    const phase = state.clock.elapsedTime * (4 + suctionStrength * 10);
-    const pulse = 1 + suctionStrength * 0.28 + Math.sin(phase) * suctionStrength * 0.14;
-    auraRef.current.scale.set(pulse, 1, pulse);
-    auraRef.current.rotation.y = state.clock.elapsedTime * suctionStrength * 1.8;
-  });
-
-  return (
-    <group ref={auraRef} visible={suctionStrength > 0.02}>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.16, 0]}>
-        <torusGeometry args={[radius + 0.16 + suctionStrength * 0.12, 0.01 + suctionStrength * 0.015, 16, 72]} />
-        <meshBasicMaterial
-          color={color}
-          transparent
-          opacity={suctionStrength * 0.45}
-          depthWrite={false}
-        />
-      </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, -0.16, 0]}>
-        <torusGeometry args={[radius + 0.24 + suctionStrength * 0.16, 0.008 + suctionStrength * 0.012, 16, 72]} />
-        <meshBasicMaterial
-          color={color}
-          transparent
-          opacity={suctionStrength * 0.3}
-          depthWrite={false}
-        />
-      </mesh>
-    </group>
-  );
-}
-
-// 外部套筒组件
-function OuterSleeve({ 
-  stroke, 
-  suction, 
-  suck, 
-  intensity 
-}: { 
-  stroke: number; 
-  suction: number; 
-  suck: number;
-  intensity: number;
-}) {
-  const sleeveGroupRef = useRef<Group>(null);
-
-  // 套筒尺寸参数
-  const sleeveHeight = 0.6; // 套筒高度
-  const outerRadiusMin = 0.6; // 完全收缩时的外径
-  const outerRadiusMax = 0.9; // 完全放松时的外径
-  const suctionStrength = Math.max(0, Math.min(1, suction));
-  const vibrationColor = useMemo(() => {
-    const color = new Color('#38bdf8');
-    color.lerp(new Color('#f97316'), suctionStrength);
-    return `#${color.getHexString()}`;
-  }, [suctionStrength]);
-  
-  // 根据 suck 值计算外径
-  const outerRadius = outerRadiusMin + (1 - suck) * (outerRadiusMax - outerRadiusMin) + suctionStrength * 0.04;
-  
-  // 透明度根据 suck 值调整（收缩时更透明）
-  const opacity = useMemo(() => 0.4 + (1 - suck) * 0.2 + suctionStrength * 0.12, [suck, suctionStrength]);
-  
-  // 根据 intensity 调整发光
-  const emissiveIntensity = useMemo(() => intensity * 0.6 + suctionStrength * 1.1, [intensity, suctionStrength]);
-
-  useFrame((state, delta) => {
-    if (sleeveGroupRef.current) {
-      // 上下移动：根据 stroke 值
-      const minY = -1.2;
-      const maxY = 1.2;
-      const targetY = minY + stroke * (maxY - minY);
-      const vibrationPhase = state.clock.elapsedTime * (34 + suctionStrength * 96);
-      const vibrationOffset = suctionStrength * 0.16;
-      const pulseScale = 1 + Math.sin(vibrationPhase * 0.52) * suctionStrength * 0.12;
-      sleeveGroupRef.current.position.y = MathUtils.damp(
-        sleeveGroupRef.current.position.y,
-        targetY,
-        18,
-        delta
-      );
-      sleeveGroupRef.current.position.x = Math.sin(vibrationPhase) * vibrationOffset;
-      sleeveGroupRef.current.position.z = Math.cos(vibrationPhase * 1.17) * vibrationOffset * 0.7;
-      
-      sleeveGroupRef.current.rotation.x = Math.sin(vibrationPhase * 0.73) * suctionStrength * 0.08;
-      sleeveGroupRef.current.rotation.z = Math.cos(vibrationPhase * 0.91) * suctionStrength * 0.08;
-      sleeveGroupRef.current.scale.set(pulseScale, 1, pulseScale);
-    }
-  });
-
-  // 创建强度标记
-  const suctionMarkers = useMemo(() => {
-    return Array.from({ length: 4 }, (_, i) => {
-      const angle = (i / 4) * Math.PI * 2;
-      return {
-        x: Math.cos(angle) * (outerRadius + 0.025),
-        z: Math.sin(angle) * (outerRadius + 0.025),
-        angle
-      };
-    });
-  }, [outerRadius]);
-
-  return (
-    <group ref={sleeveGroupRef}>
-      {/* 连续透明套筒。避免多层透明 torus 堆叠造成的深度排序闪烁。 */}
+      {sides.map(side => (
+        <group key={side}>
+          <mesh position={[side * 0.46, 2.21, 0.015]}>
+            <boxGeometry args={[0.037, 0.65, 0.054]} />
+            <meshStandardMaterial {...copper} />
+          </mesh>
+          {Array.from({ length: 8 }, (_, i) => (
+            <mesh key={i} position={[side * 0.33, 1.99 + i * 0.06, 0.04]}>
+              <boxGeometry args={[0.15, 0.032, 0.05]} />
+              <meshStandardMaterial {...copper} />
+            </mesh>
+          ))}
+          <group position-x={side * 0.46}>
+            <Shaft y={1.27} radius={0.085} length={0.94} />
+            <Shaft y={1.64} radius={0.106} length={0.13} finish={graphite} />
+            <Shaft y={1.55} radius={0.099} length={0.05} finish={copper} />
+            <Shaft y={0.86} radius={0.099} length={0.13} finish={graphite} />
+          </group>
+        </group>
+      ))}
+      <Shaft y={1.78} radius={0.58} length={0.12} finish={graphite} />
+      <Shaft y={1.6} radius={0.3} length={0.24} />
       <mesh>
-        <cylinderGeometry args={[outerRadius, outerRadius, sleeveHeight, 64, 1, true]} />
-        <meshPhysicalMaterial
-          color="#c0c0c0"
-          metalness={0.8}
-          roughness={0.2}
-          transparent
-          opacity={opacity}
-          depthWrite={false}
-          emissive={vibrationColor}
-          emissiveIntensity={emissiveIntensity}
-          clearcoat={1.0}
-          clearcoatRoughness={0.1}
-          transmission={0.08}
-          thickness={0.2}
-        />
+        <latheGeometry args={[motorProfile, 48]} />
+        <meshStandardMaterial {...graphite} />
       </mesh>
-      
-      {/* 强度标记 - 在套筒表面添加发光标记，使强度变化更明显 */}
-      {suctionMarkers.map((marker, index) => (
-        <mesh
-          key={index}
-          position={[marker.x, 0, marker.z]}
-          rotation={[0, marker.angle, 0]}
-        >
-          <boxGeometry args={[0.08, sleeveHeight, 0.02]} />
-          <meshStandardMaterial
-            color={vibrationColor}
-            emissive={vibrationColor}
-            emissiveIntensity={0.8 + intensity * 0.5 + suctionStrength * 2.0}
-            metalness={0.9}
-            roughness={0.1}
-          />
-        </mesh>
-      ))}
-      
-      {/* 能量环 */}
-      <EnergyRings 
-        intensity={intensity} 
-        suctionStrength={suctionStrength} 
-        vibrationColor={vibrationColor}
-        yPosition={sleeveHeight / 2 - 0.15} 
-        radius={outerRadius} 
-      />
-      <VibrationAura
-        suctionStrength={suctionStrength}
-        radius={outerRadius}
-        color={vibrationColor}
-      />
-    </group>
+      <Shaft y={0.895} radius={0.263} length={0.19} />
+      <Shaft y={0.79} radius={0.22} length={0.055} finish={copper} />
+    </>
   );
+});
+
+const Carriage = memo(function Carriage() {
+  return (
+    <>
+      <mesh>
+        <boxGeometry args={[0.92, 0.134, 0.16]} />
+        <meshStandardMaterial {...steel} />
+      </mesh>
+      {sides.map(side => (
+        <group key={side} position-x={side * 0.46}>
+          <Shaft y={0} radius={0.106} length={0.23} />
+          <Shaft y={0.09} radius={0.108} length={0.038} finish={copper} />
+        </group>
+      ))}
+      <Shaft y={0} radius={0.348} length={0.32} />
+      <Shaft y={0.15} radius={0.33} length={0.062} finish={copper} />
+      <Shaft y={-0.165} radius={0.31} length={0.067} finish={graphite} />
+      <Shaft y={-0.22} radius={0.3} length={0.058} finish={copper} />
+    </>
+  );
+});
+
+// 用同一连续截面生成软套. 每个褶皱的波谷加深, 保留压缩时的层次.
+const folds = 10;
+const segments = 72;
+const bellows = Array.from({ length: folds * 12 + 1 }, (_, i) => {
+  const t = i / (folds * 12);
+  const rib = (1 - Math.cos(t * folds * 2 * Math.PI)) / 2;
+  const taper = MathUtils.smoothstep(t, 0.54, 1);
+  const radius = 0.72 + 0.23 * Math.exp(-t * 22) - 0.46 * taper + 0.118 * rib * (1 - 0.55 * taper);
+  return new Vector2(radius, t);
+});
+const shades = new Float32Array((segments + 1) * bellows.length * 3);
+for (let i = 0; i < shades.length / 3; i++) {
+  const t = (i % bellows.length) / (bellows.length - 1);
+  const angle = Math.floor(i / bellows.length) * 2 * Math.PI / segments;
+  const occlusion = (1 - 0.4 * Math.exp(-t * 24)) * (0.8 + 0.2 * Math.cos(angle));
+  const shade = (0.81 - 0.19 * Math.cos(t * folds * 2 * Math.PI)) * occlusion;
+  shades.fill(shade, i * 3, i * 3 + 3);
 }
 
-export default function RhythmDeviceScene({ frame }: RhythmDeviceSceneProps) {
-  // 默认值
-  const defaultStroke = 0.5;
-  const defaultSuction = 0;
-  const defaultIntensity = 0.3;
-  const defaultSuck = 0.5;
+const sleeveBase = -2.6;
+const shaftTop = 0.82;
+function unit(value: number | undefined, fallback: number) {
+  return value !== undefined && Number.isFinite(value) ? MathUtils.clamp(value, 0, 1) : fallback;
+}
 
-  const stroke = frame?.stroke ?? defaultStroke;
-  const suction = frame?.rotation ?? defaultSuction;
-  const intensity = frame?.intensity ?? defaultIntensity;
-  const suck = frame?.suck ?? defaultSuck;
+export default function RhythmDeviceScene({ frame, active }: { frame: RhythmFrame | null; active: boolean }) {
+  const scale = useThree(({ viewport }) => Math.min(viewport.height / 9.1, viewport.width / 3.9));
+  const sleeve = useRef<Group>(null);
+  const carriage = useRef<Group>(null);
+  const pistons = useRef<Group>(null);
+  const indicator = useRef<MeshStandardMaterial>(null);
+  const phase = useRef(0);
+  const vibration = active ? unit(frame?.rotation, 0) : 0;
+
+  useFrame((_, delta) => {
+    if (!sleeve.current || !carriage.current || !pistons.current || !indicator.current) return;
+    // 直接使用规划器给出的连续位置, 不重复计算方向、速度或增益.
+    const y = MathUtils.lerp(-0.81, 0.53, unit(frame?.stroke, 0.5));
+    carriage.current.position.y = y;
+    pistons.current.position.y = y;
+    pistons.current.scale.y = shaftTop - y;
+
+    // rotation 是震动强度. 累积相位避免强度切换时发生跳变.
+    phase.current = (phase.current + Math.min(delta, 0.05) * (32 + 52 * vibration)) % (2 * Math.PI);
+    const oscillation = vibration * Math.sin(phase.current);
+    const width = 1 + (0.5 - unit(frame?.suck, 0.5)) * 0.32 + oscillation * 0.042;
+    const height = y - 0.22 - sleeveBase;
+    // 剪切量随高度增加, 底座保持固定.
+    sleeve.current.matrix.set(
+      width, 0.072 * oscillation, 0, 0,
+      0, height, 0, sleeveBase,
+      0, 0, width, 0,
+      0, 0, 0, 1
+    );
+    sleeve.current.matrixWorldNeedsUpdate = true;
+    indicator.current.emissiveIntensity = active ? 0.5 + unit(frame?.intensity, 0) + vibration * 1.5 : 0;
+  });
 
   return (
-    <group>
-      {/* 内部柱体 - 科技蓝金属材质 */}
-      <InnerCore stroke={stroke} intensity={intensity} />
-      
-      {/* 外部套筒 - 半透明金属，可上下移动、抖动、收缩 */}
-      <OuterSleeve 
-        stroke={stroke}
-        suction={suction}
-        suck={suck}
-        intensity={intensity}
-      />
+    <group scale={scale}>
+      <DeviceHousing />
+      <Drive />
+      <VibrationMeter level={Math.ceil(vibration * 5)} />
+      <group ref={pistons}>
+        <Shaft y={0.5} radius={0.14} length={1} />
+        {sides.map(side => (
+          <group key={side} position-x={side * 0.46}>
+            <Shaft y={0.5} radius={0.053} length={1} />
+          </group>
+        ))}
+      </group>
+      <group ref={carriage}>
+        <Carriage />
+        <mesh position={[0, 0, 0.347]}>
+          <boxGeometry args={[0.29, 0.052, 0.014]} />
+          <meshStandardMaterial ref={indicator} color="#ff792d" emissive="#ff5900" />
+        </mesh>
+      </group>
+      <group ref={sleeve} matrixAutoUpdate={false}>
+        <mesh>
+          <latheGeometry args={[bellows, segments]}>
+            <bufferAttribute attach="attributes-color" args={[shades, 3]} />
+          </latheGeometry>
+          <meshStandardMaterial color="#f3f3f6" vertexColors roughness={0.45} />
+        </mesh>
+      </group>
     </group>
   );
 }
